@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Optional, Set, Dict, List
 from datetime import datetime
 
-from .config import IST, INITIAL_SPREADS, STOCK_CONFIG, SAMPLE_INTERVAL_SECONDS
+from .config import IST, STOCK_CONFIG, SAMPLE_INTERVAL_SECONDS
 from .db_layer import DatabaseLayer
 
 log = logging.getLogger("algo_broadcaster")
@@ -21,7 +21,7 @@ DATA_DIR = Path(__file__).parent.parent / "data"
 
 
 class WSBroadcaster:
-    def __init__(self, spread_engine, orchestrator, bridge, session_engine):
+    def __init__(self, spread_engine, orchestrator, bridge, session_engine, db=None):
         self._spread = spread_engine
         self._orchestrator = orchestrator
         self._bridge = bridge
@@ -52,7 +52,7 @@ class WSBroadcaster:
         self._alert_state_lock = threading.Lock()
 
         # Initialize database layer (safe — if DB unavailable, runs in JSON-only mode)
-        self._db = DatabaseLayer()
+        self._db = db if db is not None else DatabaseLayer()
 
         DATA_DIR.mkdir(parents=True, exist_ok=True)
         self._load_persisted_alerts()
@@ -495,7 +495,7 @@ class WSBroadcaster:
             else:
                 stocks.append({
                     "stock": sym,
-                    "initial_spread": INITIAL_SPREADS.get(sym, 0),
+                    "initial_spread": self._spread.baseline_for(sym) or 0,
                     "current_spread": None,
                     "discount_pct": None,
                     "is_contango": None,

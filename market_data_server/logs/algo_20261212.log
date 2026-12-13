@@ -1,0 +1,2 @@
+2026-12-12 10:07:42.693 [MainThread  ] db_layer       WARNING psycopg2 not installed — DB layer disabled, JSON-only mode
+2026-12-12 10:07:42.693 [MainThread  ] algo_baseline  INFO  Baseline refreshed: 0 stocks from DB, 9 on bootstrap seed (window=10 sessions)

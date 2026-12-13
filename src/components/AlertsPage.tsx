@@ -83,7 +83,7 @@ export default function AlertsPage() {
   };
 
   const exportCSV = () => {
-    const headers = ['Stock', 'Sector', 'Expiry', 'Initial', 'Current', 'Discount %', 'Lots', 'Status'];
+    const headers = ['Stock', 'Sector', 'Expiry', 'Avg Spread (10d)', 'Current', 'Discount %', 'Lots', 'Status'];
     const rows = active.map(a => [a.sym, a.sector, expiryCur || '—', a.initial, a.current, a.discount, a.lotsAvailable, a.status]);
     let csv = headers.join(',') + '\n' + rows.map(r => r.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\n');
     const blob = new Blob([csv], { type: 'text/csv' });
@@ -93,7 +93,7 @@ export default function AlertsPage() {
   };
 
   const exportExpiredCSV = () => {
-    const headers = ['Stock', 'Expiry', 'Initial', 'Final', 'Status'];
+    const headers = ['Stock', 'Expiry', 'Avg Spread (10d)', 'Final', 'Status'];
     const rows = expired.map(a => [a.sym, expiryCur || '—', a.initial, a.current, a.status]);
     let csv = headers.join(',') + '\n' + rows.map(r => r.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\n');
     const blob = new Blob([csv], { type: 'text/csv' });
@@ -144,7 +144,7 @@ export default function AlertsPage() {
               <tr>
                 <th className={sortCol === 'stock' ? 'sorted' : ''} onClick={() => handleSort('stock')}>Stock{sortIcon('stock')}</th>
                 <th>Expiry</th>
-                <th className={sortCol === 'initial' ? 'sorted' : ''} onClick={() => handleSort('initial')}>Initial Spread{sortIcon('initial')}</th>
+                <th className={sortCol === 'initial' ? 'sorted' : ''} onClick={() => handleSort('initial')}>Avg Spread{sortIcon('initial')}</th>
                 <th className={sortCol === 'current' ? 'sorted' : ''} onClick={() => handleSort('current')}>Current Spread{sortIcon('current')}</th>
                 <th className={sortCol === 'discount' ? 'sorted' : ''} onClick={() => handleSort('discount')}>Discount %{sortIcon('discount')}</th>
                 <th className={sortCol === 'age' ? 'sorted' : ''} onClick={() => handleSort('age')}>Signal Age{sortIcon('age')}</th>
@@ -198,7 +198,7 @@ export default function AlertsPage() {
       <div className="table-card">
         <div className="table-wrap">
           <table>
-            <thead><tr><th>Stock</th><th>Expiry</th><th>Initial</th><th>Final</th><th>Status</th></tr></thead>
+            <thead><tr><th>Stock</th><th>Expiry</th><th>Avg Spread</th><th>Final</th><th>Status</th></tr></thead>
             <tbody>
               {expired.length > 0 ? expired.map(a => (
                 <tr key={a.id}>

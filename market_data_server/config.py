@@ -16,26 +16,18 @@ MARKET_OPEN_MINUTE = 20
 MARKET_CLOSE_HOUR = 15
 MARKET_CLOSE_MINUTE = 0
 
+# Lot sizes verified against the Arrow instrument master on 2026-12-12
+# for both legs of the active pair (29-Dec-2026 and 25-Jan-2027) - identical on each name.
 STOCKS = [
-    {"sym": "RELIANCE", "lot": 500},
-    {"sym": "ADANIPORTS", "lot": 475},
-    {"sym": "ASTRAL", "lot": 425},
-    {"sym": "GRASIM", "lot": 250},
-    {"sym": "HCLTECH", "lot": 350},
-    {"sym": "HDFCBANK", "lot": 550},
-    {"sym": "INFOSYS", "lot": 400},
-    {"sym": "JSWSTEEL", "lot": 675},
-    {"sym": "MARUTI", "lot": 50},
-    {"sym": "TCS", "lot": 175},
-    {"sym": "TATASTEEL", "lot": 2750},
-    {"sym": "BAJFINANCE", "lot": 750},
-    {"sym": "SBIN", "lot": 750},
-    {"sym": "LT", "lot": 175},
-    {"sym": "HAL", "lot": 150},
-    {"sym": "BANDHANBANK", "lot": 3600},
-    {"sym": "AMBUJACEM", "lot": 1050},
+    {"sym": "ADANIENSOL", "lot": 675},
     {"sym": "ADANIENT", "lot": 309},
-    {"sym": "INDUSINDBK", "lot": 700},
+    {"sym": "ADANIGREEN", "lot": 600},
+    {"sym": "ADANIPORTS", "lot": 475},
+    {"sym": "ADANIPOWER", "lot": 3550},
+    {"sym": "ASTRAL", "lot": 425},
+    {"sym": "CANBK", "lot": 6750},
+    {"sym": "HINDALCO", "lot": 700},
+    {"sym": "JSWSTEEL", "lot": 675},
 ]
 
 STOCK_SYMBOLS = [s["sym"] for s in STOCKS]

@@ -27,6 +27,8 @@ log = logging.getLogger("db_layer")
 class DatabaseLayer:
     """Handles PostgreSQL connection and operations. Safe to call even if DB is unavailable."""
 
+    RETRY_SECONDS = 60
+
     def __init__(self):
         self._conn: Optional[Any] = None
         self._lock = threading.Lock()
@@ -35,6 +37,7 @@ class DatabaseLayer:
         self._health_interval = 900  # 15 minutes in seconds
         self._rows_written_today = 0
         self._write_errors = 0
+        self._stop_retry = threading.Event()
 
         if not HAS_PSYCOPG2:
             log.warning("psycopg2 not installed — DB layer disabled, JSON-only mode")
@@ -54,6 +57,26 @@ class DatabaseLayer:
         except Exception as e:
             log.error(f"Database connection failed: {e} — running in JSON-only mode")
             self._db_available = False
+
+        threading.Thread(target=self._retry_loop, daemon=True, name="db-retry").start()
+
+    def _retry_loop(self):
+        """A dead connection at boot must not cost the whole session — keep trying."""
+        while not self._stop_retry.wait(self.RETRY_SECONDS):
+            if self._db_available:
+                continue
+            database_url = os.environ.get("DATABASE_URL")
+            if not database_url:
+                return
+            try:
+                conn = psycopg2.connect(database_url, connect_timeout=10)
+                conn.autocommit = True
+                self._conn = conn
+                self._db_available = True
+                self._create_tables()
+                log.info("Database reconnected after outage — DB writes and baseline capture resumed")
+            except Exception as e:
+                log.warning("DB retry failed: %s — retrying in %ds", e, self.RETRY_SECONDS)
 
     def _create_tables(self):
         """Create tables if they don't exist. Called once on startup."""
@@ -200,6 +223,19 @@ class DatabaseLayer:
                 next_fut_ltp FLOAT,
                 event_timestamp TIMESTAMP NOT NULL,
                 created_at TIMESTAMP DEFAULT NOW()
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS spread_baseline (
+                stock TEXT NOT NULL,
+                session_date DATE NOT NULL,
+                spread FLOAT NOT NULL,
+                current_fut_ltp FLOAT,
+                next_fut_ltp FLOAT,
+                source TEXT NOT NULL DEFAULT 'live',
+                captured_at TIMESTAMP,
+                created_at TIMESTAMP DEFAULT NOW(),
+                PRIMARY KEY (stock, session_date)
             )
             """,
         ]
@@ -579,6 +615,75 @@ class DatabaseLayer:
             self._write_errors += 1
             log.error(f"DB expire move failed for {sym}: {e}")
 
+    def record_baseline_session(self, stock: str, session_date, spread: float,
+                                current_fut_ltp=None, next_fut_ltp=None,
+                                source: str = "live", captured_at: str = None) -> bool:
+        """Insert one 9:20 AM spread observation per stock per session.
+        First writer wins — a duplicate (stock, session_date) is discarded, never overwritten."""
+        if not self._db_available:
+            return False
+        self._reconnect_if_needed()
+        if not self._db_available:
+            return False
+        try:
+            with self._lock:
+                with self._conn.cursor() as cur:
+                    cur.execute(
+                        """
+                        INSERT INTO spread_baseline
+                        (stock, session_date, spread, current_fut_ltp, next_fut_ltp,
+                         source, captured_at)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s)
+                        ON CONFLICT (stock, session_date) DO NOTHING
+                        """,
+                        (stock, session_date, spread, current_fut_ltp, next_fut_ltp,
+                         source, captured_at),
+                    )
+                    inserted = cur.rowcount == 1
+            if inserted:
+                with self._lock:
+                    self._rows_written_today += 1
+            return inserted
+        except Exception as e:
+            self._write_errors += 1
+            log.error(f"DB baseline record failed for {stock} {session_date}: {e}")
+            return False
+
+    def load_baseline_rows(self, limit_per_stock: int = 10) -> Dict[str, List[Any]]:
+        """Latest N recorded sessions per stock, newest first. Returns {} when DB is down."""
+        if not self._db_available:
+            return {}
+        self._reconnect_if_needed()
+        if not self._db_available:
+            return {}
+        try:
+            with self._lock:
+                with self._conn.cursor() as cur:
+                    cur.execute(
+                        """
+                        SELECT stock, session_date, spread, source
+                        FROM (
+                            SELECT stock, session_date, spread, source,
+                                   ROW_NUMBER() OVER (
+                                       PARTITION BY stock ORDER BY session_date DESC
+                                   ) AS rn
+                            FROM spread_baseline
+                        ) t
+                        WHERE rn <= %s
+                        ORDER BY stock, session_date DESC
+                        """,
+                        (limit_per_stock,),
+                    )
+                    rows = cur.fetchall()
+            out: Dict[str, List[Any]] = {}
+            for stock, session_date, spread, source in rows:
+                out.setdefault(stock, []).append((session_date, spread, source))
+            return out
+        except Exception as e:
+            self._write_errors += 1
+            log.error(f"DB baseline load failed: {e}")
+            return {}
+
     def log_db_health(self):
         """Log DB health status every 15 minutes. Call from main loop."""
         import time
@@ -606,6 +711,7 @@ class DatabaseLayer:
 
     def close(self):
         """Close database connection on shutdown."""
+        self._stop_retry.set()
         if self._conn:
             try:
                 self._conn.close()

@@ -342,7 +342,7 @@ class ArrowConnector:
         self._all_tokens = all_tokens
         self._token_to_info = token_to_info
 
-        log.info(f"Resolved {len(all_tokens)}/57 tokens")
+        log.info(f"Resolved {len(all_tokens)}/{len(config.STOCKS) * 3} tokens")
         for stock_sym, info in resolved.items():
             c = info['cash']['token'] if info['cash'] else 'MISSING'
             fc = info['fut_cur']['token'] if info['fut_cur'] else 'MISSING'

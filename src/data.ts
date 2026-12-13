@@ -1,25 +1,18 @@
 import type { Stock, Alert, LogEntry, Settings } from './types';
 
+// Same 9 names as market_data_server/algo_engine/config.py STOCK_CONFIG.
+// lot verified against Arrow instrument master 2026-12-12; price = 9:20 current-month
+// future LTP of the last seeded session (10/11-Dec-2026); lotsHeld is set in Settings.
 export const STOCKS: Stock[] = [
-  { sym: 'RELIANCE', lot: 500, price: 1414, sector: 'Energy', lotsHeld: 145 },
-  { sym: 'ADANIPORTS', lot: 475, price: 1255, sector: 'Infrastructure', lotsHeld: 435 },
-  { sym: 'ASTRAL', lot: 425, price: 1335, sector: 'Building Materials', lotsHeld: 50 },
-  { sym: 'GRASIM', lot: 250, price: 2726, sector: 'Textiles', lotsHeld: 62 },
-  { sym: 'HCLTECH', lot: 350, price: 1567, sector: 'IT', lotsHeld: 30 },
-  { sym: 'HDFCBANK', lot: 550, price: 965, sector: 'Banking', lotsHeld: 6 },
-  { sym: 'INFOSYS', lot: 400, price: 1500, sector: 'IT', lotsHeld: 53 },
-  { sym: 'JSWSTEEL', lot: 675, price: 1021, sector: 'Metals', lotsHeld: 64 },
-  { sym: 'MARUTI', lot: 50, price: 12257, sector: 'Auto', lotsHeld: 15 },
-  { sym: 'TCS', lot: 175, price: 3472, sector: 'IT', lotsHeld: 30 },
-  { sym: 'TATASTEEL', lot: 2750, price: 140, sector: 'Metals', lotsHeld: 21 },
-  { sym: 'BAJFINANCE', lot: 750, price: 858, sector: 'Finance', lotsHeld: 1 },
-  { sym: 'SBIN', lot: 750, price: 790, sector: 'Banking', lotsHeld: 7 },
-  { sym: 'LT', lot: 175, price: 3325, sector: 'Construction', lotsHeld: 46 },
-  { sym: 'HAL', lot: 150, price: 4499, sector: 'Defence', lotsHeld: 40 },
-  { sym: 'BANDHANBANK', lot: 3600, price: 169, sector: 'Banking', lotsHeld: 2 },
-  { sym: 'AMBUJACEM', lot: 1050, price: 538, sector: 'Cement', lotsHeld: 130 },
-  { sym: 'ADANIENT', lot: 309, price: 2279, sector: 'Energy', lotsHeld: 80 },
-  { sym: 'INDUSINDBANK', lot: 700, price: 835, sector: 'Banking', lotsHeld: 25 },
+  { sym: 'ADANIENSOL', lot: 675, price: 1310.1, sector: 'Power', lotsHeld: 0 },
+  { sym: 'ADANIENT', lot: 309, price: 2497.3, sector: 'Energy', lotsHeld: 80 },
+  { sym: 'ADANIGREEN', lot: 600, price: 1172.5, sector: 'Renewable Energy', lotsHeld: 0 },
+  { sym: 'ADANIPORTS', lot: 475, price: 1886.8, sector: 'Infrastructure', lotsHeld: 435 },
+  { sym: 'ADANIPOWER', lot: 3550, price: 188.49, sector: 'Power', lotsHeld: 0 },
+  { sym: 'ASTRAL', lot: 425, price: 1226.6, sector: 'Building Materials', lotsHeld: 50 },
+  { sym: 'CANBK', lot: 6750, price: 136.88, sector: 'Banking', lotsHeld: 0 },
+  { sym: 'HINDALCO', lot: 700, price: 900.95, sector: 'Metals', lotsHeld: 0 },
+  { sym: 'JSWSTEEL', lot: 675, price: 1306.3, sector: 'Metals', lotsHeld: 64 },
 ];
 
 export const EXPIRY_CUR = '28 AUG 2025';

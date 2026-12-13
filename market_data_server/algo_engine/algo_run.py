@@ -22,12 +22,14 @@ sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding='utf-8', errors='repla
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from algo_engine.config import IST, WS_URI, STOCK_CONFIG, INITIAL_SPREADS, SAMPLE_INTERVAL_SECONDS
+from algo_engine.config import IST, WS_URI, STOCK_CONFIG, SAMPLE_INTERVAL_SECONDS
 from algo_engine.bridge import TickBridge
 from algo_engine.validator import TickValidator
 from algo_engine.spread import SpreadEngine
 from algo_engine.alerts import AlertEngine, Alert
 from algo_engine.session import SessionEngine
+from algo_engine.db_layer import DatabaseLayer
+from algo_engine.baseline import BaselineProvider, BaselineCapturer
 from algo_engine.orchestrator import AlgoOrchestrator
 from algo_engine.algo_reporter import AlgoReporter
 from algo_engine.ws_broadcaster import WSBroadcaster
@@ -83,9 +85,12 @@ def run():
 
     bridge = TickBridge(uri=WS_URI)
     validator = TickValidator()
-    spread = SpreadEngine(bridge, INITIAL_SPREADS)
+    db = DatabaseLayer()
+    baseline = BaselineProvider(db)
+    spread = SpreadEngine(bridge, baseline)
     alerts = AlertEngine()
     session = SessionEngine()
+    capture = BaselineCapturer(db, spread, baseline)
 
     orchestrator = AlgoOrchestrator(
         bridge=bridge,
@@ -93,11 +98,16 @@ def run():
         spread=spread,
         alerts=alerts,
         session=session,
+        capture=capture,
     )
 
     reporter = AlgoReporter(orchestrator, bridge)
-    broadcaster = WSBroadcaster(spread, orchestrator, bridge, session)
+    broadcaster = WSBroadcaster(spread, orchestrator, bridge, session, db=db)
     pipeline_reporter = PipelineReporter()
+
+    for sym in STOCK_CONFIG:
+        log.info("BASELINE | %-12s | %.4f | source=%s",
+                 sym, baseline.get(sym) or 0.0, baseline.source_of(sym))
 
     def on_alert(alert: Alert):
         log.info(
@@ -141,6 +151,7 @@ def run():
             log.warning("Not connected yet — will keep retrying in background")
 
         orchestrator.start()
+        capture.start()
         reporter.start()
         broadcaster.start()
 
@@ -160,6 +171,7 @@ def run():
     finally:
         log.info("Shutting down algo engine...")
         orchestrator.stop()
+        capture.stop()
         bridge.stop()
         reporter.stop()
         broadcaster.stop()

@@ -6,7 +6,7 @@ from typing import Dict, Optional, List
 from datetime import datetime
 
 from .config import (
-    STOCK_CONFIG, INITIAL_SPREADS, SPREAD_FRESHNESS_SECONDS,
+    STOCK_CONFIG, SPREAD_FRESHNESS_SECONDS,
     SAMPLE_INTERVAL_SECONDS, IST,
 )
 from .bridge import TickBridge, Tick
@@ -27,9 +27,11 @@ class SpreadSnapshot:
 
 
 class SpreadEngine:
-    def __init__(self, bridge: TickBridge, initial_spreads: Dict[str, float]):
+    def __init__(self, bridge: TickBridge, baselines):
+        """baselines: anything with .get(stock) -> Optional[float].
+        Pass a BaselineProvider for the rolling 10-session mean, or a plain dict for fixed values."""
         self._bridge = bridge
-        self._initial_spreads = dict(initial_spreads)
+        self._initial_spreads = baselines
         self._lock = threading.Lock()
         self._snapshots: Dict[str, SpreadSnapshot] = {}
         self._skip_reasons: Dict[str, str] = {}
@@ -38,6 +40,9 @@ class SpreadEngine:
         self._last_success_mono_ns: int = 0
         self._stop_event = threading.Event()
         self._timer_thread: Optional[threading.Thread] = None
+
+    def baseline_for(self, stock: str) -> Optional[float]:
+        return self._initial_spreads.get(stock)
 
     @property
     def snapshots(self) -> Dict[str, SpreadSnapshot]:
