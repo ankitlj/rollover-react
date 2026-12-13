@@ -2,7 +2,7 @@ import { createContext, useContext, useState, useCallback, useRef, useEffect, ty
 import type { Alert, LogEntry, Correction, Settings, Stock, Toast, Notification, PageId } from './types';
 import { createInitialLogEntries, DEFAULT_SETTINGS, STOCKS } from './data';
 
-const SESSION_API_URL = 'https://rollover-react-production-a68d.up.railway.app/session/log';
+const SESSION_API_URL = 'https://rollover-production-399ec58e.up.railway.app/session/log';
 
 interface StoreState {
   alerts: Alert[];
@@ -123,7 +123,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const loadDataFromBackend = useCallback(async () => {
     try {
-      const resp = await fetch('https://rollover-react-production-a68d.up.railway.app/data/load');
+      const resp = await fetch('https://rollover-production-399ec58e.up.railway.app/data/load');
       if (!resp.ok) return;
       const data = await resp.json();
       const dateTag = new Date().toISOString().split('T')[0].replace(/-/g, '');
@@ -203,7 +203,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const saveToBackend = useCallback(async (table: string, content: any) => {
     try {
-      await fetch('https://rollover-react-production-a68d.up.railway.app/data/save', {
+      await fetch('https://rollover-production-399ec58e.up.railway.app/data/save', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ table, content })
@@ -215,7 +215,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const saveSettingsToBackend = useCallback(async (settingsData: any) => {
     try {
-      await fetch('https://rollover-react-production-a68d.up.railway.app/data/settings', {
+      await fetch('https://rollover-production-399ec58e.up.railway.app/data/settings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(settingsData)
