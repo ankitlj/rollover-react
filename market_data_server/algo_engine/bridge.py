@@ -15,6 +15,24 @@ except ImportError:
 log = logging.getLogger("algo_bridge")
 
 
+def _top_level(levels) -> tuple:
+    """Arrow sends bids/asks as [{price in paise, qty, orders}]; level 0 is the touch."""
+    if not isinstance(levels, list) or not levels:
+        return 0.0, 0
+    lvl = levels[0]
+    if not isinstance(lvl, dict):
+        return 0.0, 0
+    try:
+        price = float(lvl.get("price") or 0) / 100.0
+    except (TypeError, ValueError):
+        price = 0.0
+    try:
+        qty = int(lvl.get("qty") or 0)
+    except (TypeError, ValueError):
+        qty = 0
+    return price, qty
+
+
 @dataclass
 class Tick:
     token: int
@@ -30,6 +48,10 @@ class Tick:
     volume: int = 0
     ltq: int = 0
     oi: int = 0
+    bid: float = 0.0
+    ask: float = 0.0
+    bid_qty: int = 0
+    ask_qty: int = 0
     info: dict = field(default_factory=dict)
 
     @property
@@ -117,6 +139,8 @@ class TickBridge:
             with self._lock:
                 if token not in self._token_info:
                     log.warning(f"Received tick for unknown token {token}")
+            bid, bid_qty = _top_level(snap.get("bids"))
+            ask, ask_qty = _top_level(snap.get("asks"))
             tick = Tick(
                 token=token,
                 ltp=float(snap.get("ltp_r") or 0.0),
@@ -131,6 +155,10 @@ class TickBridge:
                 volume=snap.get("volume", 0),
                 ltq=snap.get("ltq", 0),
                 oi=snap.get("oi", 0),
+                bid=bid,
+                ask=ask,
+                bid_qty=bid_qty,
+                ask_qty=ask_qty,
                 info=snap.get("info") or {},
             )
             with self._lock:
@@ -259,11 +287,14 @@ class TickBridge:
 
     def inject_tick(self, token: int, ltp: float, ts: str = "",
                    info: dict = None, gen: int = 0,
-                   recv_mono_ns: int = None):
+                   recv_mono_ns: int = None,
+                   bid: float = 0.0, ask: float = 0.0,
+                   bid_qty: int = 0, ask_qty: int = 0):
         now_ns = recv_mono_ns if recv_mono_ns is not None else time.monotonic_ns()
         tick = Tick(
             token=token, ltp=ltp, ts=ts, recv_mono_ns=now_ns,
-            gen=gen, info=info or {},
+            gen=gen, bid=bid, ask=ask, bid_qty=bid_qty, ask_qty=ask_qty,
+            info=info or {},
         )
         with self._lock:
             self._ticks[token] = tick

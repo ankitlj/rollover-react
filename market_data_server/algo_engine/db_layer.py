@@ -249,6 +249,44 @@ class DatabaseLayer:
             log.error(f"Failed to create tables: {e}")
             self._db_available = False
 
+        if self._db_available:
+            self._create_discord_alerts_table()
+
+    def _create_discord_alerts_table(self):
+        """Kept out of the shared statement list: a failure here must never take
+        the live LTP tables' DB layer down with it."""
+        try:
+            with self._conn.cursor() as cur:
+                cur.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS discord_alerts (
+                        id SERIAL PRIMARY KEY,
+                        date DATE NOT NULL,
+                        stock TEXT NOT NULL,
+                        fired_at TIMESTAMP NOT NULL,
+                        near_bid FLOAT NOT NULL,
+                        near_bid_qty INTEGER,
+                        next_ask FLOAT NOT NULL,
+                        next_ask_qty INTEGER,
+                        near_ltp FLOAT,
+                        exec_spread FLOAT NOT NULL,
+                        pct_of_cmp FLOAT NOT NULL,
+                        gate_pct FLOAT NOT NULL,
+                        lot INTEGER,
+                        near_expiry TEXT,
+                        next_expiry TEXT,
+                        expired_at TIMESTAMP,
+                        signal_age_sec FLOAT,
+                        created_at TIMESTAMP DEFAULT NOW()
+                    )
+                    """
+                )
+                cur.execute("ALTER TABLE discord_alerts ADD COLUMN IF NOT EXISTS expired_at TIMESTAMP")
+                cur.execute("ALTER TABLE discord_alerts ADD COLUMN IF NOT EXISTS signal_age_sec FLOAT")
+            log.info("discord_alerts table created/verified")
+        except Exception as e:
+            log.error(f"Failed to create discord_alerts table (LTP tables unaffected): {e}")
+
     @property
     def is_available(self) -> bool:
         return self._db_available
@@ -647,6 +685,68 @@ class DatabaseLayer:
         except Exception as e:
             self._write_errors += 1
             log.error(f"DB baseline record failed for {stock} {session_date}: {e}")
+            return False
+
+    def record_discord_alert(self, row: dict) -> bool:
+        """One row per bid/ask Discord alert. Duplicates are kept — each fire is an event.
+        Returns False when the DB is unavailable (the alert still went to Discord)."""
+        if not self._db_available:
+            return False
+        self._reconnect_if_needed()
+        if not self._db_available:
+            return False
+        try:
+            with self._lock:
+                with self._conn.cursor() as cur:
+                    cur.execute(
+                        """
+                        INSERT INTO discord_alerts
+                        (date, stock, fired_at, near_bid, near_bid_qty, next_ask, next_ask_qty,
+                         near_ltp, exec_spread, pct_of_cmp, gate_pct, lot, near_expiry, next_expiry)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        """,
+                        (row.get("date"), row.get("stock"), row.get("fired_at"),
+                         row.get("near_bid"), row.get("near_bid_qty"), row.get("next_ask"),
+                         row.get("next_ask_qty"), row.get("near_ltp"), row.get("exec_spread"),
+                         row.get("pct_of_cmp"), row.get("gate_pct"), row.get("lot"),
+                         row.get("near_expiry"), row.get("next_expiry")),
+                    )
+            with self._lock:
+                self._rows_written_today += 1
+            return True
+        except Exception as e:
+            self._write_errors += 1
+            log.error(f"DB discord alert record failed for {row.get('stock')}: {e}")
+            return False
+
+    def mark_discord_alert_expired(self, stock: str, fired_at: str,
+                                   expired_at: str, signal_age_sec: float) -> bool:
+        """Stamp the matching fire row with its expiry. fired_at identifies the row,
+        so a stock that fired twice in a session only updates its own row.
+        expired_at IS NULL keeps a row that already expired from being rewritten."""
+        if not self._db_available:
+            return False
+        self._reconnect_if_needed()
+        if not self._db_available:
+            return False
+        try:
+            with self._lock:
+                with self._conn.cursor() as cur:
+                    cur.execute(
+                        """
+                        UPDATE discord_alerts
+                        SET expired_at = %s, signal_age_sec = %s
+                        WHERE stock = %s AND fired_at = %s AND expired_at IS NULL
+                        """,
+                        (expired_at, signal_age_sec, stock, fired_at),
+                    )
+                    updated = cur.rowcount
+            if updated == 0:
+                log.warning("DB discord expiry matched no row for %s @ %s", stock, fired_at)
+            return updated > 0
+        except Exception as e:
+            self._write_errors += 1
+            log.error(f"DB discord alert expiry failed for {stock}: {e}")
             return False
 
     def load_baseline_rows(self, limit_per_stock: int = 10) -> Dict[str, List[Any]]:

@@ -34,6 +34,10 @@ from algo_engine.orchestrator import AlgoOrchestrator
 from algo_engine.algo_reporter import AlgoReporter
 from algo_engine.ws_broadcaster import WSBroadcaster
 from algo_engine.pipeline_reporter import PipelineReporter
+try:
+    from algo_engine.book_watcher import BookWatcher
+except Exception:
+    BookWatcher = None
 
 LOG_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "logs")
 os.makedirs(LOG_DIR, exist_ok=True)
@@ -138,6 +142,8 @@ def run():
     signal.signal(signal.SIGINT, signal_handler)
     signal.signal(signal.SIGTERM, signal_handler)
 
+    watcher = None
+
     try:
         bridge.start()
         log.info("Bridge connecting to %s ...", WS_URI)
@@ -155,6 +161,15 @@ def run():
         reporter.start()
         broadcaster.start()
 
+        try:
+            if BookWatcher is None:
+                raise RuntimeError("book_watcher module unavailable")
+            watcher = BookWatcher(bridge, db)
+            watcher.start()
+        except Exception:
+            watcher = None
+            log.exception("Book watcher failed to start — LTP engine unaffected")
+
         status_thread = threading.Thread(
             target=_status_loop, args=(orchestrator, bridge),
             daemon=True, name="algo-status",
@@ -170,6 +185,11 @@ def run():
         log.exception("Fatal error in algo engine")
     finally:
         log.info("Shutting down algo engine...")
+        if watcher is not None:
+            try:
+                watcher.stop()
+            except Exception:
+                log.exception("Book watcher shutdown failed")
         orchestrator.stop()
         capture.stop()
         bridge.stop()
